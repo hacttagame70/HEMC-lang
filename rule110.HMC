@@ -1,0 +1,26 @@
+// Rule 110 cellular automaton
+var.01{64} [width]
+var.02{32} [steps]
+
+s.lst.01[l1. 64{0}
+         l2. 64{0}]
+s.lst.01.b64.l1 = {1}
+
+[[[ t{1..steps}
+    var.03{""} [line]
+    [[[ x{1..width}
+        var.04{lst.01.b{x}.l1} [c]
+        var.05{0} [left]
+        var.06{0} [right]
+        $[x > 1] { s.left = {lst.01.b{x - 1}.l1} }
+        $[x < width] { s.right = {lst.01.b{x + 1}.l1} }
+
+        // the 3 neighbours form an index 0..7 into the bits of 110
+        s.lst.01.b{x}.l2 = {(110 >> (left * 4 + c * 2 + right)) & 1}
+
+        $[c(1)] { s.line = {line + "#"} }
+        $[c(0)] { s.line = {line + "."} }
+    }
+    prt.c[{line}]
+    s.lst.01[l1 ... l2]
+}

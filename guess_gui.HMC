@@ -1,0 +1,38 @@
+// Number guessing game with the built-in 2D GUI
+HMC.GUI.imp
+Doc.bg(18, 24, 40)
+
+var.01{rand(1, 100)} [secret]
+var.02{0} [tries]
+var.03{"Guess a number from 1 to 100"} [msg]
+var.04{0} [won]
+
+.y.txt[GUESS THE NUMBER] l.x(0)y(40)
+.w.txt[{msg}] l.x(0)y(20)
+.w.txt[Attempts: {tries}] l.x(0)y(8)
+.inp.01(w) l.x(0)y(-8)
+.btn(g)[Guess] l.x(-14)y(-24)
+.btn(r)[New game] l.x(16)y(-24)
+
+$.mouse.evt(click[g]) {
+    s.g = {num(inp.01)}
+    $[g < 1 | g > 100] {
+        s.msg = {"Please enter 1 to 100"}
+    }
+    $[g >= 1 & g <= 100 & won == 0] {
+        s.tries = {tries + 1}
+        $[g < secret] { s.msg = {g + " is too low"} }
+        $[g > secret] { s.msg = {g + " is too high"} }
+        $[g == secret] {
+            s.msg = {"Correct! The number was " + secret}
+            s.won = {1}
+        }
+    }
+}
+
+$.mouse.evt(click[r]) {
+    s.secret = {rand(1, 100)}
+    s.tries = {0}
+    s.won = {0}
+    s.msg = {"Guess a number from 1 to 100"}
+}

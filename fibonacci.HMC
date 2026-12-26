@@ -1,0 +1,20 @@
+// Fibonacci with a 0.5 s delay between iterations
+var.01{0} [a]
+var.02{1} [fibonacci]
+var.03{1} [fibonaci number]
+var.04{15} [limit]
+
+prt.c[--- HEMC Fibonacci ---]
+
+[[[ 0.5 .}
+    prt.c[fibonacci {fibonaci number} is { fibonacci }]
+
+    $[fibonaci number(>=15)] {
+        ...
+    }
+
+    // Sliding window: a takes the old fibonacci, fibonacci takes the sum
+    s.fibonacci.2 = [0]{s.a.1 + fibonacci.2}
+}= 1, 2, ... : s.fibonaci number = 1, 2, ...
+
+prt.c[Done. First {limit} numbers printed.]

@@ -1,0 +1,27 @@
+// Generic 2-symbol Turing machine: the rules are DATA in lst.01
+// Row = state. Columns: write0, move0, next0, write1, move1, next1 (state 0 = halt)
+// Loaded here: the 4-state busy beaver (expected: 107 steps, 13 ones)
+s.lst.01[l1. 1,  1, 2,  1, -1, 2
+         l2. 1, -1, 1,  0, -1, 3
+         l3. 1,  1, 0,  1, -1, 4
+         l4. 1,  1, 4,  0,  1, 1]
+s.lst.02[l1. 40{0}]
+
+var.01{20} [head]
+var.02{1} [state]
+var.03{0} [steps]
+[[[
+    $[state(0)] { ... }
+    var.04{lst.02.b{head}.l1} [read]
+    var.05{read * 3} [o]
+    s.lst.02.b{head}.l1 = {lst.01.b{o + 1}.l{state}}
+    s.head = {head + lst.01.b{o + 2}.l{state}}
+    s.state = {lst.01.b{o + 3}.l{state}}
+    s.steps = {steps + 1}
+}
+var.06{0} [ones]
+[[[ c in lst.02
+    s.ones = {ones + c}
+}
+prt.c[halted after {steps} steps with {ones} ones]
+prt.c[{lst.02}]

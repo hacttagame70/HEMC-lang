@@ -1,0 +1,34 @@
+// Generic Minsky counter machine: the program is DATA in lst.01
+// Row = instruction: op, register, next, next_if_zero
+//   op 1 = increment, op 2 = decrement (or jump if zero), op 0 = halt
+// This program computes r3 = r1 * r2
+s.lst.01[l1. 2, 1, 2, 6
+         l2. 2, 2, 3, 5
+         l3. 1, 3, 4, 0
+         l4. 1, 4, 2, 0
+         l5. 2, 4, 7, 1
+         l6. 0, 1, 0, 0
+         l7. 1, 2, 5, 0]
+s.lst.02[l1. 12, 13, 0, 0]
+
+var.01{1} [pc]
+var.02{0} [steps]
+[[[
+    var.03{lst.01.b1.l{pc}} [op]
+    $[op(0)] { ... }
+    var.04{lst.01.b2.l{pc}} [r]
+    var.05{lst.02.b{r}.l1} [v]
+    s.steps = {steps + 1}
+    $[op(1)] {
+        s.lst.02.b{r}.l1 = {v + 1}
+        s.pc = {lst.01.b3.l{pc}}
+        next
+    }
+    $[v(>0)] {
+        s.lst.02.b{r}.l1 = {v - 1}
+        s.pc = {lst.01.b3.l{pc}}
+        next
+    }
+    s.pc = {lst.01.b4.l{pc}}
+}
+prt.c[12 * 13 = {lst.02.b3.l1} ({steps} steps)]

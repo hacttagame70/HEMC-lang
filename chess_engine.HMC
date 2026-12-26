@@ -1,0 +1,215 @@
+// Mini chess engine on an 8x8 lst.01 board (negamax + alpha-beta)
+// White pieces are positive, black negative:
+//   1 pawn, 2 knight, 3 bishop, 4 rook, 5 queen, 6 king
+// bX = file (a..h = 1..8), lY = rank. Example move: b5.l2 -> b5.l4
+// Simplified rules: no castling, en passant or promotion; capture the king to win.
+
+s.lst.01[l1. 4, 2, 3, 5, 6, 3, 2, 4
+         l2. 8{1}
+         l3. 8{0}
+         l4. 8{0}
+         l5. 8{0}
+         l6. 8{0}
+         l7. 8{-1}
+         l8. -4, -2, -3, -5, -6, -3, -2, -4] [B]
+
+fn.show[] {
+    [[[ r{8..1}
+        var.01{r + "  "} [line]
+        [[[ c{1..8}
+            var.02{B.b{c}.l{r}} [p]
+            var.03{at([".", "P", "N", "B", "R", "Q", "K"], abs(p) + 1)} [sym]
+            $[p < 0] { s.sym = {lower(sym)} }
+            s.line = {line + sym + " "}
+        }
+        prt.c[{line}]
+    }
+    prt.c[   a b c d e f g h]
+}
+
+// Add the move if the target is on the board and not a friendly piece
+fn.add[list, fx, fy, tx, ty, side] {
+    $[tx >= 1 & tx <= 8 & ty >= 1 & ty <= 8] {
+        $[B.b{tx}.l{ty} * side <= 0] {
+            s.list = {push(list, fx * 1000 + fy * 100 + tx * 10 + ty)}
+        }
+    }
+}
+
+// Sliding pieces: walk until the edge or the first occupied square
+fn.slide[list, fx, fy, dx, dy, side] {
+    [[[ k{1..7}
+        var.01{fx + dx * k} [tx]
+        var.02{fy + dy * k} [ty]
+        $[tx < 1 | tx > 8 | ty < 1 | ty > 8] { ... }
+        run.add[list, fx, fy, tx, ty, side]
+        $[B.b{tx}.l{ty} != 0] { ... }
+    }
+}
+
+fn.pawn[list, x, y, side] {
+    var.01{y + side} [ny]
+    $[ny >= 1 & ny <= 8] {
+        $[B.b{x}.l{ny} == 0] {
+            run.add[list, x, y, x, ny, side]
+            $[y == 2 + (side < 0) * 5] {
+                $[B.b{x}.l{y + 2 * side} == 0] { run.add[list, x, y, x, y + 2 * side, side] }
+            }
+        }
+        [[[ dx in [-1, 1]
+            $[x + dx >= 1 & x + dx <= 8] {
+                $[B.b{x + dx}.l{ny} * side < 0] { run.add[list, x, y, x + dx, ny, side] }
+            }
+        }
+    }
+}
+
+// All pseudo-legal moves of one side, each encoded as fx fy tx ty
+fn.gen[side] {
+    var.01{[]} [moves]
+    [[[ y{1..8}
+        [[[ x{1..8}
+            var.02{B.b{x}.l{y} * side} [p]
+            $[p <= 0] { next }
+            $[p == 1] { run.pawn[moves, x, y, side] }
+            $[p == 2] {
+                [[[ dx{-2..2}
+                    [[[ dy{-2..2}
+                        $[abs(dx * dy) == 2] { run.add[moves, x, y, x + dx, y + dy, side] }
+                    }
+                }
+            }
+            $[p == 6] {
+                [[[ dx{-1..1}
+                    [[[ dy{-1..1}
+                        run.add[moves, x, y, x + dx, y + dy, side]
+                    }
+                }
+            }
+            $[p == 3 | p == 5] {
+                [[[ dx in [-1, 1]
+                    [[[ dy in [-1, 1]
+                        run.slide[moves, x, y, dx, dy, side]
+                    }
+                }
+            }
+            $[p == 4 | p == 5] {
+                [[[ d in [-1, 1]
+                    run.slide[moves, x, y, d, 0, side]
+                    run.slide[moves, x, y, 0, d, side]
+                }
+            }
+        }
+    }
+    ret.{moves}
+}
+
+// Material plus a small bonus for central squares (positive = good for White)
+fn.eval[] {
+    var.01{0} [total]
+    [[[ y{1..8}
+        [[[ x{1..8}
+            var.02{B.b{x}.l{y}} [p]
+            $[p == 0] { next }
+            var.03{at([100, 320, 330, 500, 900, 20000], abs(p))} [v]
+            $[abs(p) < 4] { s.v = {v + 14 - 2 * abs(x - 4.5) - 2 * abs(y - 4.5)} }
+            $[p > 0] { s.total = {total + v} }
+            $[p < 0] { s.total = {total - v} }
+        }
+    }
+    ret.{total}
+}
+
+fn.search[depth, side, alpha, beta] {
+    $[depth == 0] { ret.{run.eval[] * side} }
+    var.01{-99999} [best]
+    [[[ m in run.gen[side]
+        var.02{floor(m / 1000)} [fx]
+        var.03{floor(m / 100) % 10} [fy]
+        var.04{floor(m / 10) % 10} [tx]
+        var.05{m % 10} [ty]
+        var.06{B.b{tx}.l{ty}} [cap]
+        $[abs(cap) == 6] { ret.{10000 + depth} }
+
+        // make the move, search, then undo it
+        s.B.b{tx}.l{ty} = {0}
+        s.B[b{fx}.l{fy} ... b{tx}.l{ty}]
+        var.07{-run.search[depth - 1, -side, -beta, -alpha]} [score]
+        s.B[b{fx}.l{fy} ... b{tx}.l{ty}]
+        s.B.b{tx}.l{ty} = {cap}
+
+        $[score > best] { s.best = {score} }
+        $[best > alpha] { s.alpha = {best} }
+        $[alpha >= beta] { ... }
+    }
+    ret.{best}
+}
+
+// The computer plays Black, looking 2 plies ahead
+fn.reply[] {
+    var.01{-999999} [best]
+    var.02{0} [choice]
+    [[[ m in run.gen[-1]
+        var.03{floor(m / 1000)} [fx]
+        var.04{floor(m / 100) % 10} [fy]
+        var.05{floor(m / 10) % 10} [tx]
+        var.06{m % 10} [ty]
+        var.07{B.b{tx}.l{ty}} [cap]
+        $[cap == 6] { ret.{m} }
+
+        s.B.b{tx}.l{ty} = {0}
+        s.B[b{fx}.l{fy} ... b{tx}.l{ty}]
+        var.08{-run.search[1, 1, -99999, 99999]} [score]
+        s.B[b{fx}.l{fy} ... b{tx}.l{ty}]
+        s.B.b{tx}.l{ty} = {cap}
+
+        $[score > best] {
+            s.best = {score}
+            s.choice = {m}
+        }
+    }
+    ret.{choice}
+}
+
+prt.c[HEMC Chess - you are White (uppercase). Type "quit" to stop.]
+[[[
+    run.show[]
+    prt.c[Your move, e.g. b5.l2 -> b5.l4]
+    $c.usr[move] {
+        $[usr.input == "quit"] { ... }
+        var.01{usr.from.b * 1000 + usr.from.l * 100 + usr.to.b * 10 + usr.to.l} [code]
+        $[has(run.gen[1], code) == 0] {
+            prt.c[Illegal move.]
+            next
+        }
+        var.02{B.b{usr.to.b}.l{usr.to.l}} [taken]
+        s.B.b{usr.to.b}.l{usr.to.l} = {0}
+        s.lst.01[{usr.from} ... {usr.to}]
+        $[taken == -6] {
+            run.show[]
+            prt.c[You captured the king. You win!]
+            ...
+        }
+
+        prt.c[Thinking...]
+        var.03{run.reply[]} [m]
+        $[m == 0] {
+            prt.c[Black has no moves.]
+            ...
+        }
+        var.04{floor(m / 1000)} [fx]
+        var.05{floor(m / 100) % 10} [fy]
+        var.06{floor(m / 10) % 10} [tx]
+        var.07{m % 10} [ty]
+        var.08{B.b{tx}.l{ty}} [lost]
+        s.B.b{tx}.l{ty} = {0}
+        s.lst.01[b{fx}.l{fy} ... b{tx}.l{ty}]
+        prt.c[Black plays b{fx}.l{fy} -> b{tx}.l{ty}]
+        $[lost == 6] {
+            run.show[]
+            prt.c[Your king was captured. Black wins.]
+            ...
+        }
+    }
+}
+prt.c[Game over.]
